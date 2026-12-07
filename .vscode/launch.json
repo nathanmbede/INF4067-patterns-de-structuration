@@ -1,0 +1,9 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "type": "java", "name": "Tout le devoir", "request": "launch", "mainClass": "cm.uy1.inf4067.Main" },
+    { "type": "java", "name": "Adapter - Exemple 1 (documents PDF)", "request": "launch", "mainClass": "cm.uy1.inf4067.adapter.exemple1.ServeurWeb" },
+    { "type": "java", "name": "Adapter - Exemple 2 (pile sur DList)", "request": "launch", "mainClass": "cm.uy1.inf4067.adapter.exemple2.Gestion" },
+    { "type": "java", "name": "Composite - Systeme de fichiers", "request": "launch", "mainClass": "cm.uy1.inf4067.composite.ClientSystemeFichiers" }
+  ]
+}

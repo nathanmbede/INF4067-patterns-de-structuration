@@ -1,0 +1,1094 @@
+\documentclass[11pt,a4paper]{article}
+
+% ---------------------------------------------------------------------------
+% Rapport INF4067 - Patterns de structuration : Adapter et Composite
+% A compiler avec pdfLaTeX (compilateur par defaut d'Overleaf).
+% ---------------------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{shapes.multipart,arrows.meta,positioning}
+\usepackage{caption}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{bleu}{RGB}{26,79,138}
+\definecolor{fondcode}{RGB}{246,248,251}
+\definecolor{commentaire}{RGB}{90,110,90}
+\definecolor{chaine}{RGB}{160,60,40}
+
+% ----- Code Java -----
+\lstdefinestyle{java}{
+  language=Java,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{bleu}\bfseries,
+  commentstyle=\color{commentaire}\itshape,
+  stringstyle=\color{chaine},
+  backgroundcolor=\color{fondcode},
+  frame=single, rulecolor=\color{black!15},
+  numbers=left, numberstyle=\tiny\color{black!45}, numbersep=6pt,
+  breaklines=true, breakatwhitespace=true, showstringspaces=false,
+  tabsize=4, columns=fullflexible, keepspaces=true,
+  xleftmargin=1.5em, framexleftmargin=1.5em,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {à}{{\`a}}1 {ç}{{\c{c}}}1 {ê}{{\^e}}1 {ù}{{\`u}}1 {É}{{\'E}}1
+           {î}{{\^i}}1 {ô}{{\^o}}1 {â}{{\^a}}1 {û}{{\^u}}1 {ï}{{\"i}}1 {ë}{{\"e}}1
+           {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1
+}
+\lstdefinestyle{sortie}{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{fondcode},
+  frame=single, rulecolor=\color{black!15},
+  breaklines=true, columns=fullflexible, keepspaces=true
+}
+\lstset{style=java}
+
+% ----- Diagrammes de classes (TikZ) -----
+% \classe[options]{nom}{position}{titre}{attributs}{operations}
+\tikzset{
+  classe/.style={rectangle split, rectangle split parts=3, draw, fill=white,
+    font=\small, align=left, rectangle split part align={center,left,left},
+    minimum width=3.2cm, inner sep=4pt},
+  heritage/.style={-{Triangle[open,length=3mm,width=3mm]}},
+  realisation/.style={dashed,-{Triangle[open,length=3mm,width=3mm]}},
+  association/.style={-{Stealth[length=2.5mm]}},
+  agregation/.style={{Diamond[open,length=3.5mm,width=2.5mm]}-{Stealth[length=2.5mm]}}
+}
+\newcommand{\classe}[6][]{%
+  \node[classe,#1] (#2) at #3 {#4\nodepart{second}#5\nodepart{third}#6};}
+
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\small INF4067 -- UML et Design Patterns}
+\rhead{\small Patterns de structuration}
+\cfoot{\thepage}
+
+\begin{document}
+
+% ======================= PAGE DE TITRE =======================
+\begin{titlepage}
+  \centering
+  {\large Université de Yaoundé I\par}
+  {\large Faculté des Sciences -- Département d'Informatique\par}
+  \vspace{3.5cm}
+  {\Large INF4067 : UML et Design Patterns\par}
+  \vspace{0.8cm}
+  {\color{bleu}\rule{\linewidth}{1pt}\par}
+  \vspace{0.4cm}
+  {\huge\bfseries Patterns de structuration\par}
+  \vspace{0.3cm}
+  {\LARGE Adapter et Composite\par}
+  \vspace{0.4cm}
+  {\color{bleu}\rule{\linewidth}{1pt}\par}
+  \vspace{2.5cm}
+  {\large
+  \begin{tabular}{rl}
+    Étudiant : & \textbf{MBEDE NATHANAEL MARIE VINCENT DE PAUL} \\
+    Matricule : & \textbf{25G2067} \\
+    Enseignant : & Dr Valéry MONTHE \\
+  \end{tabular}\par}
+  \vfill
+  {\large Année académique 2026--2027\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ======================= INTRODUCTION =======================
+\section*{Introduction}
+\addcontentsline{toc}{section}{Introduction}
+
+Les patterns de structuration facilitent l'organisation de la hiérarchie des classes et des
+objets : ils rendent l'interface d'un objet (ou d'un ensemble d'objets) indépendante de son
+implémentation et de la composition des objets. Ce travail porte sur deux d'entre eux, à partir
+des exemples et exercices du support de cours :
+
+\begin{enumerate}
+  \item \textbf{Adapter -- Exemple 1} : génération de documents PDF par un serveur web ;
+  \item \textbf{Adapter -- Exemple 2} : utilisation d'une liste doublement chaînée comme pile ;
+  \item \textbf{Composite -- Exercice, question 4} : code Java d'un système de fichiers.
+\end{enumerate}
+
+Le code est écrit en Java~17, organisé en un paquetage par partie
+(\texttt{cm.uy1.inf4067.adapter.exemple1}, \texttt{adapter.exemple2}, \texttt{composite}),
+et vérifié par des tests JUnit~5. Le code source complet figure en annexe.
+
+% ======================= ADAPTER =======================
+\section{Le patron Adapter}
+
+\subsection{Rappel}
+
+Le patron Adapter convertit l'interface d'une classe existante en une autre interface, attendue
+par un client lui aussi existant, afin qu'ils puissent travailler ensemble. Il permet la
+collaboration d'instances dont les classes ont des interfaces incompatibles.
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}l L@{}}
+\toprule
+\textbf{Participant} & \textbf{Rôle} \\
+\midrule
+Interface (cible) & introduit la signature des méthodes attendues par le client \\
+Client & interagit avec les objets répondant à l'interface \\
+Adaptateur & implémente les méthodes de l'interface en invoquant celles de l'adapté \\
+Adapté & objet existant dont l'interface doit être adaptée \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+% ----------------------- Exemple 1 -----------------------
+\subsection{Exemple 1 : documents PDF du serveur web}
+
+\paragraph{Problème.}
+Le serveur web d'un système de vente de véhicules en ligne crée et gère des documents destinés
+aux clients (factures, bons de livraison). Ils sont manipulés à travers l'interface
+\texttt{Document}, d'abord implémentée pour des documents HTML (\texttt{DocumentHtml}).
+L'entreprise souhaite désormais générer des documents PDF. Un composant logiciel existant,
+\texttt{ComposantPdf}, sait le faire, mais son interface (\texttt{pdfFixeContenu},
+\texttt{pdfPrepareAffichage}, \dots) n'est pas celle de \texttt{Document}, et les développeurs
+ne veulent pas le recoder.
+
+\paragraph{Solution.}
+On introduit la classe \texttt{DocumentPdf}, qui joue le rôle d'adaptateur : elle implémente
+\texttt{Document} et délègue chaque opération au \texttt{ComposantPdf} qu'elle référence
+(association \texttt{outilPdf}). Le serveur web continue de ne connaître que l'interface
+\texttt{Document}.
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}l l L@{}}
+\toprule
+\textbf{Rôle} & \textbf{Classe} & \textbf{Responsabilité} \\
+\midrule
+Interface & \texttt{Document} & opérations attendues par le serveur web \\
+Client & \texttt{ServeurWeb} & génère les documents à travers \texttt{Document} \\
+Adaptateur & \texttt{DocumentPdf} & traduit les appels vers le composant PDF \\
+Adapté & \texttt{ComposantPdf} & composant existant, non modifié \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=1cm]
+  \classe{serveur}{(0,0)}{\textbf{ServeurWeb}}{}{+ genererDocument(d, contenu)}
+  \classe{document}{(6,0)}{$\ll$interface$\gg$\\\textbf{Document}}{}{+ setContenu(contenu)\\+ dessine()\\+ imprime()}
+  \classe{html}{(3,-4)}{\textbf{DocumentHtml}}{- contenu : String}{+ setContenu(contenu)\\+ dessine()\\+ imprime()}
+  \classe{pdf}{(8,-4)}{\textbf{DocumentPdf}}{- outilPdf : ComposantPdf}{+ setContenu(contenu)\\+ dessine()\\+ imprime()}
+  \classe{composant}{(8,-8.6)}{$\ll$Component$\gg$\\\textbf{ComposantPdf}}{}{+ pdfFixeContenu(contenu)\\+ pdfPrepareAffichage()\\+ pdfRafraichir()\\+ pdfTermineAffichage()\\+ pdfEnvoieImprimante()}
+  \draw[association] (serveur) -- (document);
+  \draw[realisation] (html.north) -- ++(0,0.6) -| ([xshift=-6mm]document.south);
+  \draw[realisation] (pdf.north) -- ++(0,0.6) -| ([xshift=6mm]document.south);
+  \draw[association] (pdf) -- node[right,font=\small]{1 \ outilPdf} (composant);
+\end{tikzpicture}
+\caption{Adapter -- exemple 1 : diagramme de classes}
+\end{figure}
+
+La correspondance entre les opérations est la suivante :
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Opération de \texttt{Document}} & \textbf{Appels au \texttt{ComposantPdf}} \\
+\midrule
+\texttt{setContenu(contenu)} & \texttt{pdfFixeContenu(contenu)} \\
+\texttt{dessine()} & \texttt{pdfPrepareAffichage()}, \texttt{pdfRafraichir()}, \texttt{pdfTermineAffichage()} \\
+\texttt{imprime()} & \texttt{pdfEnvoieImprimante()} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Une opération de l'interface cible peut donc correspondre à plusieurs opérations de l'adapté.
+Il s'agit ici d'un \emph{adaptateur d'objet} : \texttt{DocumentPdf} utilise le composant par
+composition, sans en hériter, ce qui permettrait de lui fournir n'importe quelle instance du
+composant. Dans le diagramme du support, les méthodes renvoient \texttt{int} ; aucune valeur
+n'étant exploitée, elles sont déclarées \texttt{void} dans le code.
+
+\paragraph{Code de l'adaptateur.}
+\begin{lstlisting}
+package cm.uy1.inf4067.adapter.exemple1;
+
+/**
+ * Role « Adaptateur » : implemente l'interface Document attendue par le ServeurWeb
+ * en deleguant le travail au ComposantPdf (association outilPdf, multiplicite 1).
+ * C'est un adaptateur d'objet : il utilise le composant par composition, sans en heriter.
+ */
+public class DocumentPdf implements Document {
+
+    private final ComposantPdf outilPdf;
+
+    public DocumentPdf() {
+        this(new ComposantPdf());
+    }
+
+    public DocumentPdf(ComposantPdf outilPdf) {
+        this.outilPdf = outilPdf;
+    }
+
+    @Override
+    public void setContenu(String contenu) {
+        outilPdf.pdfFixeContenu(contenu);
+    }
+
+    /** Une operation de l'interface cible peut correspondre a plusieurs operations de l'adapte. */
+    @Override
+    public void dessine() {
+        outilPdf.pdfPrepareAffichage();
+        outilPdf.pdfRafraichir();
+        outilPdf.pdfTermineAffichage();
+    }
+
+    @Override
+    public void imprime() {
+        outilPdf.pdfEnvoieImprimante();
+    }
+}
+\end{lstlisting}
+
+\paragraph{Exécution.}
+\begin{lstlisting}[style=sortie]
+Generation d'un DocumentHtml :
+  [HTML] Affichage de la page : <html><body>Facture no 2026-118 : Toyota Corolla, 12 500 000 FCFA</body></html>
+  [HTML] Impression du document HTML : Facture no 2026-118 : Toyota Corolla, 12 500 000 FCFA
+
+Generation d'un DocumentPdf :
+  [ComposantPdf] Contenu fixe : Bon de livraison no BL-0457 : Toyota Corolla
+  [ComposantPdf] Preparation de l'affichage du PDF
+  [ComposantPdf] Rafraichissement du PDF : 'Bon de livraison no BL-0457 : Toyota Corolla'
+  [ComposantPdf] Fin de l'affichage du PDF
+  [ComposantPdf] Envoi du PDF a l'imprimante : 'Bon de livraison no BL-0457 : Toyota Corolla'
+\end{lstlisting}
+
+Le serveur web traite le document HTML et le document PDF exactement de la même manière.
+
+% ----------------------- Exemple 2 -----------------------
+\subsection{Exemple 2 : une pile construite sur la liste \texttt{DList}}
+
+\paragraph{Problème.}
+On dispose d'une classe \texttt{DList} qui définit une liste doublement chaînée et d'une classe
+\texttt{Gestion} qui sait manipuler des piles à travers l'interface \texttt{Stack}
+(\texttt{push}, \texttt{pop}, \texttt{top}). On souhaite utiliser \texttt{DList} dans
+\texttt{Gestion} sans modifier \texttt{DList}.
+
+\paragraph{Solution.}
+La classe \texttt{DListImpStack} adapte \texttt{DList} à l'interface \texttt{Stack} : elle hérite
+de \texttt{DList} et implémente \texttt{Stack}. Le sommet de la pile correspond à la queue de la
+liste.
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}l l L@{}}
+\toprule
+\textbf{Rôle} & \textbf{Classe} & \textbf{Responsabilité} \\
+\midrule
+Interface & \texttt{Stack} & opérations de pile connues de \texttt{Gestion} \\
+Client & \texttt{Gestion} & utilise une pile (inversion de texte, contrôle des parenthèses) \\
+Adaptateur & \texttt{DListImpStack} & réalise la pile avec les opérations de la liste \\
+Adapté & \texttt{DList} (et \texttt{DNode}) & liste doublement chaînée existante, non modifiée \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+  \classe{gestion}{(0,0)}{\textbf{Gestion}}{- pile : Stack}{+ inverser(texte) : String\\+ estBienParenthesee(e) : boolean}
+  \classe{stack}{(7,0)}{$\ll$interface$\gg$\\\textbf{Stack}}{}{+ push(o : Object)\\+ pop() : Object\\+ top() : Object\\+ isEmpty() : boolean}
+  \classe{dlist}{(0,-5)}{\textbf{DList}}{- head, tail : DNode\\- size : int}{+ insert(pos, o)\\+ remove(pos)\\+ insertHead(o) / insertTail(o)\\+ removeHead() / removeTail()\\+ getHead() / getTail()}
+  \classe{adapt}{(7,-5)}{\textbf{DListImpStack}}{}{+ push(o : Object)\\+ pop() : Object\\+ top() : Object}
+  \draw[association] (gestion) -- (stack);
+  \draw[realisation] (adapt) -- (stack);
+  \draw[heritage] (adapt) -- (dlist);
+\end{tikzpicture}
+\caption{Adapter -- exemple 2 : diagramme de classes (adaptateur de classe)}
+\end{figure}
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Opération de \texttt{Stack}} & \textbf{Opération de \texttt{DList}} \\
+\midrule
+\texttt{push(o)} & \texttt{insertTail(o)} \\
+\texttt{pop()} & \texttt{removeTail()} \\
+\texttt{top()} & \texttt{getTail()} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+C'est un \emph{adaptateur de classe}, conforme à la solution du support : en héritant de
+l'adapté, \texttt{DListImpStack} réutilise directement ses méthodes et reste utilisable comme
+une liste, mais il ne peut adapter que cette classe précise. Un adaptateur d'objet (un attribut
+de type \texttt{DList} à la place de l'héritage) aurait au contraire masqué les opérations de
+liste au client. La méthode \texttt{isEmpty()}, déjà fournie par \texttt{DList}, a été ajoutée à
+l'interface \texttt{Stack} pour permettre au client de vider la pile.
+
+\paragraph{Code de l'adaptateur.}
+\begin{lstlisting}
+package cm.uy1.inf4067.adapter.exemple2;
+
+/**
+ * Role « Adaptateur » : adapte la classe DList a l'interface de pile Stack.
+ * C'est un adaptateur de classe (solution du support) : il herite de DList et implemente Stack.
+ * Le sommet de la pile est la queue de la liste.
+ */
+public class DListImpStack extends DList implements Stack {
+
+    @Override
+    public void push(Object o) {
+        insertTail(o);
+    }
+
+    @Override
+    public Object pop() {
+        return removeTail();
+    }
+
+    @Override
+    public Object top() {
+        return getTail();
+    }
+
+    // isEmpty() est deja fourni par DList : l'heritage satisfait directement l'interface Stack.
+}
+\end{lstlisting}
+
+\paragraph{Exécution.}
+\begin{lstlisting}[style=sortie]
+Pile apres push A, B, C (vue comme liste) : [A <-> B <-> C]
+top() = C
+pop() = C, puis pop() = B
+Pile restante : [A]
+
+inverser("design patterns") = snrettap ngised
+estBienParenthesee("{a * [b + (c - d)]}") = true
+estBienParenthesee("(a + b]") = false
+\end{lstlisting}
+
+% ======================= COMPOSITE =======================
+\section{Le patron Composite}
+
+\subsection{Rappel}
+
+Le patron Composite compose des objets dans des structures arborescentes pour représenter des
+hiérarchies composants/composés. Il permet au client de manipuler uniformément les objets
+simples et les objets composés.
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}l L@{}}
+\toprule
+\textbf{Participant} & \textbf{Rôle} \\
+\midrule
+Component & déclare l'interface commune à tous les objets et le comportement par défaut \\
+Leaf & représente une feuille et implémente le comportement élémentaire \\
+Composite & stocke ses fils, implémente leur gestion et leur retransmet les requêtes \\
+Client & utilise l'interface Component \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Exercice : système de fichiers (question 4)}
+
+\paragraph{Énoncé.}
+Un système de gestion de fichiers gère des dossiers ; chaque dossier peut contenir des
+sous-dossiers et des fichiers, de type TXT ou PDF. Chaque élément est caractérisé par un
+\emph{nom} et un \emph{type} (txt, pdf ou dossier), et offre les opérations suivantes :
+\texttt{decrire} (affiche le nom et le type ; un dossier décrit en plus tout son contenu),
+ajouter un élément à un autre, supprimer un élément d'un autre et obtenir le $i$-ème élément d'un
+autre. La question~4 demande le code Java de la conception.
+
+\paragraph{Conception.}
+
+\begin{center}
+\begin{tabularx}{\linewidth}{@{}l l L@{}}
+\toprule
+\textbf{Rôle} & \textbf{Classe} & \textbf{Responsabilité} \\
+\midrule
+Component & \texttt{ElementSysteme} & nom, type et opérations communes \\
+Leaf & \texttt{Fichier}, \texttt{FichierTxt}, \texttt{FichierPdf} & comportement élémentaire \\
+Composite & \texttt{Dossier} & stocke et gère ses éléments, leur transmet \texttt{decrire()} \\
+Client & \texttt{ClientSystemeFichiers} & manipule l'arborescence via \texttt{ElementSysteme} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}
+  \classe{element}{(3.5,0)}{\textbf{\textit{ElementSysteme}}}{- nom : String\\- type : TypeElement}{+ decrire()\\+ ajouter(e : ElementSysteme)\\+ supprimer(e : ElementSysteme)\\+ getElement(i : int) : ElementSysteme}
+  \classe{type}{(-3.4,0)}{$\ll$enumeration$\gg$\\\textbf{TypeElement}}{TXT\\PDF\\DOSSIER}{}
+  \classe{fichier}{(0,-5)}{\textbf{\textit{Fichier}}}{}{}
+  \classe{dossier}{(7,-5)}{\textbf{Dossier}}{- elements : List$<$ElementSysteme$>$}{+ decrire()\\+ ajouter(e : ElementSysteme)\\+ supprimer(e : ElementSysteme)\\+ getElement(i : int) : ElementSysteme}
+  \classe{txt}{(-1.8,-9)}{\textbf{FichierTxt}}{}{}
+  \classe{fpdf}{(1.8,-9)}{\textbf{FichierPdf}}{}{}
+  \draw[association] (element) -- (type);
+  \draw[heritage] (fichier.north) -- ++(0,0.7) -| ([xshift=-8mm]element.south);
+  \draw[heritage] (dossier.north) -- ++(0,0.7) -| ([xshift=8mm]element.south);
+  \draw[heritage] (txt.north) -- ++(0,0.6) -| ([xshift=-5mm]fichier.south);
+  \draw[heritage] (fpdf.north) -- ++(0,0.6) -| ([xshift=5mm]fichier.south);
+  \draw[agregation] (dossier.east) -- ++(1.2,0) |- node[pos=0.75,above,font=\small]{0..* \ elements} (element.east);
+\end{tikzpicture}
+\caption{Composite : diagramme de classes du système de fichiers}
+\end{figure}
+
+\paragraph{Choix de conception.}
+\begin{itemize}
+  \item \textbf{Transparence} : les opérations \texttt{ajouter}, \texttt{supprimer} et
+        \texttt{getElement} sont déclarées dans \texttt{ElementSysteme}, comme dans la structure
+        générique du patron. Le client manipule ainsi fichiers et dossiers de la même manière.
+        Leur comportement par défaut lève une \texttt{UnsupportedOperationException} : un
+        fichier ne contient pas d'autres éléments.
+  \item \textbf{Description récursive} : une feuille affiche son nom et son type ; un dossier
+        fait de même puis retransmet la requête à chacun de ses éléments, avec un retrait
+        supplémentaire, ce qui fait apparaître l'arborescence.
+  \item \textbf{Contrôles} : un dossier refuse de se contenir lui-même, directement ou à
+        travers un sous-dossier, ce qui provoquerait une récursion infinie ; l'indice de
+        \texttt{getElement} est vérifié (il commence à 0).
+  \item \textbf{Type} : le type est une énumération \texttt{TypeElement}, fixée par chaque
+        classe concrète (un \texttt{FichierPdf} est toujours de type pdf).
+\end{itemize}
+
+\paragraph{Code Java.}
+\begin{lstlisting}
+package cm.uy1.inf4067.composite;
+
+/** Les trois types d'elements connus du systeme de fichiers. */
+public enum TypeElement {
+    TXT("txt"),
+    PDF("pdf"),
+    DOSSIER("dossier");
+
+    private final String libelle;
+
+    TypeElement(String libelle) {
+        this.libelle = libelle;
+    }
+
+    public String libelle() {
+        return libelle;
+    }
+}
+\end{lstlisting}
+\begin{lstlisting}
+package cm.uy1.inf4067.composite;
+
+/**
+ * Role « Component » du patron Composite : interface commune a tous les elements du systeme
+ * de fichiers (fichiers et dossiers), caracterises par un nom et un type.
+ *
+ * Les operations de gestion des fils (ajouter, supprimer, getElement) sont declarees ici, avec un
+ * comportement par defaut, pour que le client manipule tous les elements de la meme maniere
+ * (transparence). Une feuille refuse ces operations.
+ */
+public abstract class ElementSysteme {
+
+    private final String nom;
+    private final TypeElement type;
+
+    protected ElementSysteme(String nom, TypeElement type) {
+        if (nom == null || nom.isBlank()) {
+            throw new IllegalArgumentException("Un element doit avoir un nom");
+        }
+        this.nom = nom;
+        this.type = type;
+    }
+
+    public String getNom() {
+        return nom;
+    }
+
+    public TypeElement getType() {
+        return type;
+    }
+
+    /** Affiche le nom et le type de l'element (un dossier affiche aussi son contenu). */
+    public void decrire() {
+        System.out.print(description());
+    }
+
+    /** Texte affiche par decrire(), utile aussi pour les tests. */
+    public String description() {
+        StringBuilder texte = new StringBuilder();
+        decrire(texte, 0);
+        return texte.toString();
+    }
+
+    /** Ecrit la description de l'element avec le retrait correspondant a sa profondeur. */
+    protected void decrire(StringBuilder texte, int profondeur) {
+        texte.append("    ".repeat(profondeur))
+                .append(nom).append(" (").append(type.libelle()).append(")")
+                .append(System.lineSeparator());
+    }
+
+    /** Ajoute un element a celui-ci. Par defaut : refuse (cas d'une feuille). */
+    public void ajouter(ElementSysteme element) {
+        throw new UnsupportedOperationException(refus("d'ajouter un element"));
+    }
+
+    /** Supprime un element de celui-ci. Par defaut : refuse (cas d'une feuille). */
+    public void supprimer(ElementSysteme element) {
+        throw new UnsupportedOperationException(refus("de supprimer un element"));
+    }
+
+    /** Renvoie le i-eme element contenu (a partir de 0). Par defaut : refuse (cas d'une feuille). */
+    public ElementSysteme getElement(int i) {
+        throw new UnsupportedOperationException(refus("d'obtenir un element"));
+    }
+
+    private String refus(String action) {
+        return "Impossible " + action + " dans " + nom + " : un fichier " + type.libelle()
+                + " ne contient pas d'autres elements";
+    }
+}
+\end{lstlisting}
+\begin{lstlisting}
+package cm.uy1.inf4067.composite;
+
+/**
+ * Role « Leaf » : un fichier ne contient pas d'autres elements. Il herite du comportement
+ * elementaire de decrire() et refuse les operations de gestion des fils.
+ */
+public abstract class Fichier extends ElementSysteme {
+
+    protected Fichier(String nom, TypeElement type) {
+        super(nom, type);
+    }
+}
+\end{lstlisting}
+\begin{lstlisting}
+package cm.uy1.inf4067.composite;
+
+/** Feuille concrete : fichier texte. */
+public class FichierTxt extends Fichier {
+
+    public FichierTxt(String nom) {
+        super(nom, TypeElement.TXT);
+    }
+}
+\end{lstlisting}
+\begin{lstlisting}
+package cm.uy1.inf4067.composite;
+
+/** Feuille concrete : fichier PDF. */
+public class FichierPdf extends Fichier {
+
+    public FichierPdf(String nom) {
+        super(nom, TypeElement.PDF);
+    }
+}
+\end{lstlisting}
+\begin{lstlisting}
+package cm.uy1.inf4067.composite;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Role « Composite » : un dossier stocke ses fils (fichiers et sous-dossiers), implemente leur
+ * gestion et retransmet la requete decrire() a chacun d'eux.
+ */
+public class Dossier extends ElementSysteme {
+
+    private final List<ElementSysteme> elements = new ArrayList<>();
+
+    public Dossier(String nom) {
+        super(nom, TypeElement.DOSSIER);
+    }
+
+    @Override
+    protected void decrire(StringBuilder texte, int profondeur) {
+        super.decrire(texte, profondeur);
+        for (ElementSysteme element : elements) {
+            element.decrire(texte, profondeur + 1);
+        }
+    }
+
+    @Override
+    public void ajouter(ElementSysteme element) {
+        if (element == null) {
+            throw new IllegalArgumentException("Element a ajouter manquant");
+        }
+        if (element == this || (element instanceof Dossier dossier && dossier.contient(this))) {
+            throw new IllegalArgumentException("Impossible d'ajouter " + element.getNom()
+                    + " dans " + getNom() + " : un dossier ne peut pas se contenir lui-meme");
+        }
+        elements.add(element);
+    }
+
+    @Override
+    public void supprimer(ElementSysteme element) {
+        if (!elements.remove(element)) {
+            throw new IllegalArgumentException(element.getNom() + " n'est pas dans " + getNom());
+        }
+    }
+
+    @Override
+    public ElementSysteme getElement(int i) {
+        if (i < 0 || i >= elements.size()) {
+            throw new IndexOutOfBoundsException("Le dossier " + getNom() + " contient " + elements.size()
+                    + " element(s) : pas d'element d'indice " + i);
+        }
+        return elements.get(i);
+    }
+
+    public int nombreElements() {
+        return elements.size();
+    }
+
+    public List<ElementSysteme> getElements() {
+        return Collections.unmodifiableList(elements);
+    }
+
+    /** Vrai si l'element se trouve dans ce dossier ou l'un de ses sous-dossiers. */
+    public boolean contient(ElementSysteme element) {
+        for (ElementSysteme e : elements) {
+            if (e == element || (e instanceof Dossier d && d.contient(element))) {
+                return true;
+            }
+        }
+        return false;
+    }
+}
+\end{lstlisting}
+\begin{lstlisting}
+package cm.uy1.inf4067.composite;
+
+/**
+ * Role « Client » : construit une arborescence et la manipule uniquement a travers
+ * l'interface ElementSysteme, sans distinguer fichiers et dossiers.
+ */
+public class ClientSystemeFichiers {
+
+    public static void main(String[] args) {
+        ElementSysteme racine = new Dossier("INF4067");
+        ElementSysteme cours = new Dossier("Cours");
+        ElementSysteme tp = new Dossier("TP");
+        ElementSysteme adapter = new Dossier("Adapter");
+
+        racine.ajouter(cours);
+        racine.ajouter(tp);
+        racine.ajouter(new FichierTxt("lisez-moi.txt"));
+
+        cours.ajouter(new FichierPdf("Support_4_Patterns_de_Structuration.pdf"));
+        cours.ajouter(new FichierTxt("notes.txt"));
+
+        tp.ajouter(adapter);
+        adapter.ajouter(new FichierTxt("exemple1.txt"));
+        adapter.ajouter(new FichierTxt("exemple2.txt"));
+        tp.ajouter(new FichierPdf("enonce_composite.pdf"));
+
+        System.out.println("1. decrire() sur le dossier racine (le dossier decrit tout son contenu) :");
+        racine.decrire();
+
+        System.out.println();
+        System.out.println("2. decrire() sur une feuille (meme appel, traitement direct) :");
+        ElementSysteme support = cours.getElement(0);
+        support.decrire();
+
+        System.out.println();
+        System.out.println("3. getElement(1) de la racine : " + racine.getElement(1).getNom());
+
+        System.out.println();
+        System.out.println("4. supprimer(notes.txt) du dossier Cours :");
+        cours.supprimer(cours.getElement(1));
+        cours.decrire();
+
+        System.out.println();
+        System.out.println("5. ajouter() sur un fichier est refuse :");
+        try {
+            support.ajouter(new FichierTxt("intrus.txt"));
+        } catch (UnsupportedOperationException e) {
+            System.out.println("   " + e.getMessage());
+        }
+    }
+}
+\end{lstlisting}
+
+\paragraph{Exécution.}
+\begin{lstlisting}[style=sortie]
+1. decrire() sur le dossier racine (le dossier decrit tout son contenu) :
+INF4067 (dossier)
+    Cours (dossier)
+        Support_4_Patterns_de_Structuration.pdf (pdf)
+        notes.txt (txt)
+    TP (dossier)
+        Adapter (dossier)
+            exemple1.txt (txt)
+            exemple2.txt (txt)
+        enonce_composite.pdf (pdf)
+    lisez-moi.txt (txt)
+
+2. decrire() sur une feuille (meme appel, traitement direct) :
+Support_4_Patterns_de_Structuration.pdf (pdf)
+
+3. getElement(1) de la racine : TP
+
+4. supprimer(notes.txt) du dossier Cours :
+Cours (dossier)
+    Support_4_Patterns_de_Structuration.pdf (pdf)
+
+5. ajouter() sur un fichier est refuse :
+   Impossible d'ajouter un element dans Support_4_Patterns_de_Structuration.pdf : un fichier pdf ne contient pas d'autres elements
+\end{lstlisting}
+
+% ======================= CONCLUSION =======================
+\section*{Conclusion}
+\addcontentsline{toc}{section}{Conclusion}
+
+Le patron \textbf{Adapter} a permis de réutiliser deux classes existantes, le composant PDF et
+la liste doublement chaînée, sans les modifier ni modifier leurs clients : l'adaptateur d'objet
+(exemple~1) délègue à une instance, l'adaptateur de classe (exemple~2) hérite de l'adapté. Le
+patron \textbf{Composite} a permis de représenter l'arborescence du système de fichiers et de
+traiter uniformément fichiers et dossiers, la description d'un dossier se propageant
+récursivement à tout son contenu. Les trois solutions ont été vérifiées par des tests unitaires
+JUnit~5.
+
+% ======================= ANNEXE =======================
+\appendix
+\section{Code source complémentaire}
+
+\subsection{Adapter -- Exemple 1}
+\begin{lstlisting}
+package cm.uy1.inf4067.adapter.exemple1;
+
+/**
+ * Role « Interface » (cible) du patron Adapter : c'est l'interface que le ServeurWeb
+ * (le client) connait et utilise pour manipuler n'importe quel document.
+ */
+public interface Document {
+
+    void setContenu(String contenu);
+
+    void dessine();
+
+    void imprime();
+}
+\end{lstlisting}
+\begin{lstlisting}
+package cm.uy1.inf4067.adapter.exemple1;
+
+/** Implementation existante : documents HTML directement imprimables. */
+public class DocumentHtml implements Document {
+
+    private String contenu;
+
+    @Override
+    public void setContenu(String contenu) {
+        this.contenu = contenu;
+    }
+
+    @Override
+    public void dessine() {
+        System.out.println("  [HTML] Affichage de la page : <html><body>" + contenu + "</body></html>");
+    }
+
+    @Override
+    public void imprime() {
+        System.out.println("  [HTML] Impression du document HTML : " + contenu);
+    }
+}
+\end{lstlisting}
+\begin{lstlisting}
+package cm.uy1.inf4067.adapter.exemple1;
+
+/**
+ * Role "Adapte" : le composant logiciel trouve par les developpeurs pour produire des PDF.
+ * On ne le modifie pas et on ne le recode pas : son interface (pdfFixeContenu, pdfPrepareAffichage...)
+ * est incompatible avec l'interface Document attendue par le ServeurWeb.
+ */
+public class ComposantPdf {
+
+    private String contenu;
+
+    public void pdfFixeContenu(String contenu) {
+        this.contenu = contenu;
+        System.out.println("  [ComposantPdf] Contenu fixe : " + contenu);
+    }
+
+    public void pdfPrepareAffichage() {
+        System.out.println("  [ComposantPdf] Preparation de l'affichage du PDF");
+    }
+
+    public void pdfRafraichir() {
+        System.out.println("  [ComposantPdf] Rafraichissement du PDF : '" + contenu + "'");
+    }
+
+    public void pdfTermineAffichage() {
+        System.out.println("  [ComposantPdf] Fin de l'affichage du PDF");
+    }
+
+    public void pdfEnvoieImprimante() {
+        System.out.println("  [ComposantPdf] Envoi du PDF a l'imprimante : '" + contenu + "'");
+    }
+}
+\end{lstlisting}
+\begin{lstlisting}
+package cm.uy1.inf4067.adapter.exemple1;
+
+import java.util.List;
+
+/**
+ * Role « Client » : le serveur web du systeme de vente de vehicules en ligne.
+ * Il ne connait que l'interface Document : il traite de la meme facon un document HTML
+ * et un document PDF, sans savoir que ce dernier est produit par le ComposantPdf.
+ */
+public class ServeurWeb {
+
+    public void genererDocument(Document document, String contenu) {
+        document.setContenu(contenu);
+        document.dessine();
+        document.imprime();
+    }
+
+    public static void main(String[] args) {
+        ServeurWeb serveur = new ServeurWeb();
+        List<Document> documents = List.of(new DocumentHtml(), new DocumentPdf());
+        String[] contenus = { "Facture no 2026-118 : Toyota Corolla, 12 500 000 FCFA",
+                "Bon de livraison no BL-0457 : Toyota Corolla" };
+
+        for (int i = 0; i < documents.size(); i++) {
+            Document document = documents.get(i);
+            System.out.println("Generation d'un " + document.getClass().getSimpleName() + " :");
+            serveur.genererDocument(document, contenus[i]);
+            System.out.println();
+        }
+    }
+}
+\end{lstlisting}
+
+\subsection{Adapter -- Exemple 2}
+\begin{lstlisting}
+package cm.uy1.inf4067.adapter.exemple2;
+
+/** Role « Interface » (cible) : interface de manipulation des piles connue de la classe Gestion. */
+public interface Stack {
+
+    void push(Object o);
+
+    Object pop();
+
+    Object top();
+
+    /** Ajout pratique pour le client : la pile est-elle vide ? */
+    boolean isEmpty();
+}
+\end{lstlisting}
+\begin{lstlisting}
+package cm.uy1.inf4067.adapter.exemple2;
+
+/** Noeud d'une liste doublement chainee. */
+public class DNode {
+
+    Object element;
+    DNode previous;
+    DNode next;
+
+    DNode(Object element, DNode previous, DNode next) {
+        this.element = element;
+        this.previous = previous;
+        this.next = next;
+    }
+
+    public Object getElement() {
+        return element;
+    }
+
+    public DNode getNext() {
+        return next;
+    }
+
+    public DNode getPrevious() {
+        return previous;
+    }
+}
+\end{lstlisting}
+\begin{lstlisting}
+package cm.uy1.inf4067.adapter.exemple2;
+
+import java.util.NoSuchElementException;
+
+/**
+ * Role « Adapte » : liste doublement chainee existante, avec l'interface donnee dans le support
+ * (insert, remove, insertHead, insertTail, removeHead, removeTail, getHead, getTail).
+ * Elle n'est pas modifiee pour etre utilisee comme pile.
+ */
+public class DList {
+
+    private DNode head;
+    private DNode tail;
+    private int size;
+
+    /** Insere l'element o juste apres le noeud pos (en tete si pos est null). */
+    public void insert(DNode pos, Object o) {
+        if (pos == null) {
+            insertHead(o);
+            return;
+        }
+        DNode node = new DNode(o, pos, pos.next);
+        if (pos.next == null) {
+            tail = node;
+        } else {
+            pos.next.previous = node;
+        }
+        pos.next = node;
+        size++;
+    }
+
+    /** Retire le noeud pos de la liste. */
+    public void remove(DNode pos) {
+        if (pos.previous == null) {
+            head = pos.next;
+        } else {
+            pos.previous.next = pos.next;
+        }
+        if (pos.next == null) {
+            tail = pos.previous;
+        } else {
+            pos.next.previous = pos.previous;
+        }
+        pos.previous = null;
+        pos.next = null;
+        size--;
+    }
+
+    public void insertHead(Object o) {
+        DNode node = new DNode(o, null, head);
+        if (head == null) {
+            tail = node;
+        } else {
+            head.previous = node;
+        }
+        head = node;
+        size++;
+    }
+
+    public void insertTail(Object o) {
+        if (tail == null) {
+            insertHead(o);
+        } else {
+            insert(tail, o);
+        }
+    }
+
+    public Object removeHead() {
+        DNode node = requireNode(head);
+        remove(node);
+        return node.element;
+    }
+
+    public Object removeTail() {
+        DNode node = requireNode(tail);
+        remove(node);
+        return node.element;
+    }
+
+    public Object getHead() {
+        return requireNode(head).element;
+    }
+
+    public Object getTail() {
+        return requireNode(tail).element;
+    }
+
+    public int size() {
+        return size;
+    }
+
+    public boolean isEmpty() {
+        return size == 0;
+    }
+
+    @Override
+    public String toString() {
+        StringBuilder text = new StringBuilder("[");
+        for (DNode n = head; n != null; n = n.next) {
+            text.append(n.element).append(n.next == null ? "" : " <-> ");
+        }
+        return text.append("]").toString();
+    }
+
+    private static DNode requireNode(DNode node) {
+        if (node == null) {
+            throw new NoSuchElementException("La liste est vide");
+        }
+        return node;
+    }
+}
+\end{lstlisting}
+\begin{lstlisting}
+package cm.uy1.inf4067.adapter.exemple2;
+
+/**
+ * Role « Client » : classe qui sait manipuler les piles (interface Stack).
+ * Elle utilise une DList grace a l'adaptateur DListImpStack, sans que DList soit modifiee.
+ */
+public class Gestion {
+
+    private final Stack pile;
+
+    public Gestion(Stack pile) {
+        this.pile = pile;
+    }
+
+    /** Inverse une chaine en empilant puis depilant ses caracteres. */
+    public String inverser(String texte) {
+        for (char c : texte.toCharArray()) {
+            pile.push(c);
+        }
+        StringBuilder resultat = new StringBuilder();
+        while (!pile.isEmpty()) {
+            resultat.append(pile.pop());
+        }
+        return resultat.toString();
+    }
+
+    /** Verifie qu'une expression est bien parenthesee : (), [] et {}. */
+    public boolean estBienParenthesee(String expression) {
+        while (!pile.isEmpty()) {
+            pile.pop();
+        }
+        for (char c : expression.toCharArray()) {
+            if (c == '(' || c == '[' || c == '{') {
+                pile.push(c);
+            } else if (c == ')' || c == ']' || c == '}') {
+                if (pile.isEmpty() || (char) pile.pop() != ouvrante(c)) {
+                    return false;
+                }
+            }
+        }
+        return pile.isEmpty();
+    }
+
+    private static char ouvrante(char fermante) {
+        return fermante == ')' ? '(' : fermante == ']' ? '[' : '{';
+    }
+
+    public static void main(String[] args) {
+        DListImpStack pile = new DListImpStack();
+        Gestion gestion = new Gestion(pile);
+
+        pile.push("A");
+        pile.push("B");
+        pile.push("C");
+        System.out.println("Pile apres push A, B, C (vue comme liste) : " + pile);
+        System.out.println("top() = " + pile.top());
+        System.out.println("pop() = " + pile.pop() + ", puis pop() = " + pile.pop());
+        System.out.println("Pile restante : " + pile);
+        pile.pop();
+
+        System.out.println();
+        System.out.println("inverser(\"design patterns\") = " + gestion.inverser("design patterns"));
+        System.out.println("estBienParenthesee(\"{a * [b + (c - d)]}\") = " + gestion.estBienParenthesee("{a * [b + (c - d)]}"));
+        System.out.println("estBienParenthesee(\"(a + b]\") = " + gestion.estBienParenthesee("(a + b]"));
+    }
+}
+\end{lstlisting}
+
+\end{document}
